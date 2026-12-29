@@ -658,11 +658,15 @@ if [[ $YBV_SYSROOT == / ]] && ybv_has_command journalctl; then
 	fatal_pattern='sof.*(ipc|firmware|topology).*(error|fail|timeout)|STREAM_PCM_PARAMS.*(error|fail)|BUG:|kernel panic|Call Trace:|I/O error.*(mmc|nvme)'
 	# Keep only the bounded finding below. A complete journal can contain device
 	# identities, network addresses and removable-media metadata.
-	fatal_lines=$(journalctl -b -k --no-pager 2>/dev/null | grep -Ei "$fatal_pattern" | head -n 20 || true)
-	if [[ -z $fatal_lines ]]; then
-		ybv_emit platform kernel-fatal-scan PASS 'No targeted fatal errors in the current boot journal'
+	if journal_output=$(ybv_read_kernel_journal); then
+		fatal_lines=$(grep -Ei "$fatal_pattern" <<<"$journal_output" || true)
+		if [[ -z $fatal_lines ]]; then
+			ybv_emit platform kernel-fatal-scan PASS 'No targeted fatal errors in the current boot journal'
+		else
+			ybv_emit platform kernel-fatal-scan FAIL 'Current boot journal contains targeted fatal errors' "$(head -n 1 <<<"$fatal_lines")"
+		fi
 	else
-		ybv_emit platform kernel-fatal-scan FAIL 'Current boot journal contains targeted fatal errors' "$(head -n 1 <<<"$fatal_lines")"
+		ybv_emit platform kernel-fatal-scan SKIP 'Kernel journal is unreadable or has no accessible entries'
 	fi
 else
 	ybv_emit platform kernel-fatal-scan SKIP 'Kernel journal scan is unavailable'

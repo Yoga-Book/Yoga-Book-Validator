@@ -630,6 +630,17 @@ audio_run_line=$(grep -nF 'run_subtest audio' "$root/libexec/yogabook-validator-
 	[[ $(printf '%s\n' 'Buffer I/O error on dev mmcblk0p2, logical block 1' | ybv_classify_root_storage_journal mmcblk0 mmcblk0p2 0) == FAIL$'\t'*I/O\ error* ]]
 	[[ $(printf '%s\n' 'Buffer I/O error on dev mmcblk1p1, logical block 1' | ybv_classify_root_storage_journal mmcblk0 mmcblk0p2 0) == PASS$'\t'*device=mmcblk0p2 ]]
 	[[ $(printf '%s\n' 'clean boot' | ybv_classify_root_storage_journal mmcblk0 mmcblk0p2 1) == SKIP$'\t'*exit=1 ]]
+	[[ $(printf '%s\n' '-- No entries --' | ybv_classify_root_storage_journal mmcblk0 mmcblk0p2 0) == SKIP$'\t'*entries=0 ]]
+	[[ $(printf '' | ybv_classify_root_storage_journal mmcblk0 mmcblk0p2 0) == SKIP$'\t'*entries=0 ]]
+	# An inaccessible kernel journal may return 0, as observed on real hardware.
+	journalctl() { printf '%s\n' '-- No entries --'; }
+	if ybv_read_kernel_journal; then exit 1; fi
+	journalctl() { return 0; }
+	if ybv_read_kernel_journal; then exit 1; fi
+	journalctl() { return 1; }
+	if ybv_read_kernel_journal; then exit 1; fi
+	journalctl() { printf '%s\n' 'clean boot'; }
+	[[ $(ybv_read_kernel_journal) == 'clean boot' ]]
 )
 for passive_check in check apt platform resources display sensors power charging usb gnss; do
 	grep -Fq "run_subtest $passive_check" "$root/libexec/yogabook-validator-passive.sh"
@@ -1147,7 +1158,10 @@ grep -Fq 'CPUQuota=175%' "$root/libexec/yogabook-validator-resources.sh"
 grep -Fq 'CPUQuota=100%' "$root/libexec/yogabook-validator-resources.sh"
 grep -Fq 'CPUQuota=50%' "$root/libexec/yogabook-validator-resources.sh"
 grep -Fq '<SensorType>$invalid_sensor</SensorType>' "$root/libexec/yogabook-validator-resources.sh"
-grep -Fq 'journalctl -b -k --no-pager' "$root/libexec/yogabook-validator-resources.sh"
+grep -Fq 'journalctl -b -k --no-pager --quiet' "$root/libexec/yogabook-validator-common.sh"
+for journal_consumer in check platform resources; do
+	grep -Fq 'ybv_read_kernel_journal' "$root/libexec/yogabook-validator-$journal_consumer.sh"
+done
 grep -Fq 'COLD_BOOT_STABILITY: PASS' "$root/libexec/yogabook-validator-stability.sh"
 grep -Fq 'This boot was already used as the baseline or counted once' "$root/libexec/yogabook-validator-stability.sh"
 grep -Fq 'emmc_candidates=()' "$root/libexec/yogabook-validator-platform.sh"

@@ -309,12 +309,16 @@ fi
 if [[ $YBV_SYSROOT != / ]]; then
 	ybv_emit thermal kernel-events SKIP 'Live kernel journal inspection is unavailable'
 elif ybv_has_command journalctl; then
-	kernel_events=$(journalctl -b -k --no-pager 2>/dev/null | grep -Ei \
-		'critical temperature|temperature above threshold|thermal.*(critical|trip.*failed)|CPU.*throttl|mce:.*thermal|oom-kill|out of memory|task .* blocked for more than' || true)
-	if [[ -z $kernel_events ]]; then
-		ybv_emit thermal kernel-events PASS 'No thermal, throttling, OOM or hung-task kernel events occurred this boot'
+	if journal_output=$(ybv_read_kernel_journal); then
+		kernel_events=$(grep -Ei \
+			'critical temperature|temperature above threshold|thermal.*(critical|trip.*failed)|CPU.*throttl|mce:.*thermal|oom-kill|out of memory|task .* blocked for more than' <<<"$journal_output" || true)
+		if [[ -z $kernel_events ]]; then
+			ybv_emit thermal kernel-events PASS 'No thermal, throttling, OOM or hung-task kernel events occurred this boot'
+		else
+			ybv_emit thermal kernel-events FAIL 'A thermal, throttling, OOM or hung-task kernel event occurred this boot' "$(head -n 1 <<<"$kernel_events")"
+		fi
 	else
-		ybv_emit thermal kernel-events FAIL 'A thermal, throttling, OOM or hung-task kernel event occurred this boot' "$(head -n 1 <<<"$kernel_events")"
+		ybv_emit thermal kernel-events SKIP 'Kernel journal is unreadable or has no accessible entries'
 	fi
 else
 	ybv_emit thermal kernel-events SKIP 'journalctl is unavailable'
