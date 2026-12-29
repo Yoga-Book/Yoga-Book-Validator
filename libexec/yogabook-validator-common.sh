@@ -487,12 +487,27 @@ ybv_classify_gnss_final_state() {
 	fi
 }
 
+# journalctl can exit successfully with no accessible kernel messages (e.g.
+# an unprivileged account). Empty evidence is not a clean kernel journal.
+ybv_read_kernel_journal() {
+	local journal
+	journal=$(LC_ALL=C journalctl -b -k --no-pager --quiet 2>/dev/null) || return "$?"
+	if [[ -z ${journal//[[:space:]]/} || $journal == '-- No entries --' ]]; then
+		return 2
+	fi
+	printf '%s\n' "$journal"
+}
+
 ybv_classify_root_storage_journal() {
 	local emmc_name=$1 root_block=$2 journal_rc=$3 journal emmc_regex root_regex error_pattern
 	journal=$(cat)
 	if [[ ! $journal_rc =~ ^[0-9]+$ || $journal_rc -ne 0 ]]; then
 		printf 'SKIP\tKernel journal could not be read for the targeted eMMC scan\texit=%s\n' \
 			"${journal_rc:-invalid}"
+		return
+	fi
+	if [[ -z ${journal//[[:space:]]/} || $journal == '-- No entries --' ]]; then
+		printf 'SKIP\tNo accessible kernel journal entries for the targeted eMMC scan\tentries=0\n'
 		return
 	fi
 	if [[ -z $emmc_name || -z $root_block ]]; then

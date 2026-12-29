@@ -35,6 +35,10 @@ remain in their own packages.
   rotation/brightness policy and targeted display faults;
 - guided physical acceptance for behavior software cannot prove.
 
+Current-boot kernel journal checks report SKIP, not PASS, when the journal
+cannot be read or contains no accessible kernel entries. A clean scan of
+readable entries is not proof that a previous boot did not freeze.
+
 Automated results never imply that a speaker, microphone, pen, camera, sensor,
 radio, removable-media slot or hardware button works physically. Every report
 therefore contains separate `AUTOMATED_RESULT` and

@@ -255,7 +255,7 @@ if ybv_has_command journalctl; then
 	root_block=${root_source##*/}
 	root_block=${root_block%%\[*}
 	journal_rc=0
-	journal_output=$(journalctl -b -k --no-pager 2>/dev/null) || journal_rc=$?
+	journal_output=$(ybv_read_kernel_journal) || journal_rc=$?
 	IFS=$'\t' read -r storage_status storage_summary storage_details < <(
 		ybv_classify_root_storage_journal "$emmc_name" "$root_block" "$journal_rc" <<<"$journal_output"
 	)
